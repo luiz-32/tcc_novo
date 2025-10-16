@@ -34,15 +34,11 @@
           minlength="6"
           placeholder="Digite uma senha (mín. 4 caracteres)"
         >
-        <div *ngIf="cadastroForm.controls['senha']?.invalid && cadastroForm.controls['senha']?.touched" class="erro-validacao">
-          Senha deve ter pelo menos 4 caracteres.
-        </div>
       </div>
 
       <button 
         type="submit" 
         class="btn-cadastro" 
-        [disabled]="!nome_usuario || !senha || nome_usuario.length < 3 || senha.length < 4"
       >
         Cadastrar
       </button>

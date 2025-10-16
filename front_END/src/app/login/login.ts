@@ -1,11 +1,9 @@
-// src/app/login/login.component.ts (exemplo atualizado)
-
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router'; // Importe se não tiver
+import { Router } from '@angular/router';
 import { HttpClient, HttpClientModule } from '@angular/common/http';
-import { AuthService } from '../services/auth.service'; // Assuma que você tem
+import { AuthService } from '../services/auth.service';
 
 @Component({
   selector: 'app-login',
@@ -21,24 +19,22 @@ export class LoginComponent {
 
   constructor(
     private http: HttpClient,
-    private auth: AuthService, // Se usar para login/redirecionamento
-    private router: Router // Necessário para a seta e links
+    private auth: AuthService,
+    private router: Router
   ) {}
 
   fazerLogin() {
-    // Validações extras no TS (opcional, complementa o HTML)
-    // POST para backend (/login, como no seu código)
     this.http.post<any>('http://localhost:3000/login', {
       nome_usuario: this.nome_usuario,
       senha: this.senha
     }).subscribe({
       next: (res) => {
-        this.auth.login(res); // Salva token e user no localStorage (via AuthService)
-        this.mensagem = ''; // Limpa mensagem de erro anterior
-        this.router.navigate(['/principal']); // Redireciona após sucesso
+        this.auth.login(res);
+        this.mensagem = '';
+        this.router.navigate(['/principal']);
       },
       error: (err) => {
-        this.mensagem = err.error?.erro || 'Credenciais inválidas'; // Exibe erro do backend
+        this.mensagem = err.error?.erro || 'Credenciais inválidas';
         console.error('Erro no login:', err);
       }
     });

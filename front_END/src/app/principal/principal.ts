@@ -2,12 +2,14 @@
 import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
+import { PersonalizeComponent } from '../personalize/personalize'; // ✅ importar o componente filho
 
 @Component({
   selector: 'app-principal',
   standalone: true,
   templateUrl: './principal.html',
-  styleUrls: ['./principal.css']
+  styleUrls: ['./principal.css'],
+  imports: [PersonalizeComponent] // ✅ registrar o componente filho
 })
 export class PrincipalComponent implements OnInit {
   usuarioNome: string | null = null;
@@ -22,7 +24,6 @@ export class PrincipalComponent implements OnInit {
     // Fecha qualquer modal Bootstrap aberta
     const modalAberta = document.querySelector('.modal.show') as any;
     if (modalAberta) {
-      // Usa Bootstrap para fechar
       const modalBackdrop = document.querySelector('.modal-backdrop');
       modalAberta.classList.remove('show');
       modalAberta.setAttribute('aria-hidden', 'true');
@@ -32,9 +33,9 @@ export class PrincipalComponent implements OnInit {
       document.body.style.removeProperty('padding-right');
     }
 
-    // Agora faz logout e redireciona
+    // Logout e redirecionamento
     this.auth.logout();
     this.router.navigate(['/inicial']);
-    console.log("saida feita com sucesso")
+    console.log("Saída feita com sucesso");
   }
 }

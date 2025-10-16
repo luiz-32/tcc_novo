@@ -1,33 +1,67 @@
 <div class="principal-container">
 
+  <!-- Barra superior -->
   <div class="top-bar">
     <span class="icon">🔍</span>
     <h1>COMUNIDADE</h1>
-    <!-- Button trigger modal -->
-    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#exampleModal">
+
+    <!-- Botão de Configurações -->
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#perfilModal">
       ⚙️
     </button>
+  </div>
 
-    <!-- Modal -->
-    <div class="modal fade" id="exampleModal" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
-      <div class="modal-dialog">
-        <div class="modal-content">
-          <div class="modal-header">
-            <h1 class="modal-title fs-5" id="exampleModalLabel">Perfil do Usuário</h1>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
+  <!-- Modal do Perfil -->
+  <div class="modal fade" id="perfilModal" tabindex="-1" aria-labelledby="perfilModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h1 class="modal-title fs-5" id="perfilModalLabel">Perfil do Usuário</h1>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        </div>
         <div class="modal-body">
-  <p><strong>Usuário logado:</strong> {{ usuarioNome || 'Desconhecido' }}</p>
-  <button class="btn btn-outline-danger ms-2" (click)="sair()">Sair</button>
-
-</div>
-
+          <p><strong>Usuário logado:</strong> {{ usuarioNome || 'Desconhecido' }}</p>
+          <button class="btn btn-outline-danger ms-2" (click)="sair()">Sair</button>
         </div>
       </div>
     </div>
   </div>
 
-  <a href="/personalize">
-    <button class="fab">＋</button>
-  </a>
+  <!-- Blocos de personagens -->
+  <div class="grid-container">
+    <div class="card">
+      <img src="assets/gato1.png" alt="Gato 1" />
+    </div>
+    <div class="card">
+      <img src="assets/gato2.png" alt="Gato 2" />
+    </div>
+    <div class="card">
+      <img src="assets/gato1.png" alt="Gato 1" />
+    </div>
+    <div class="card">
+      <img src="assets/gato2.png" alt="Gato 2" />
+    </div>
+  </div>
+
+  <!-- Botão Flutuante -->
+  <button type="button" class="fab" data-bs-toggle="modal" data-bs-target="#personalizeModal">
+    +
+  </button>
+
+  <!-- Modal de Personalização -->
+  <div class="modal fade" id="personalizeModal" tabindex="-1" aria-labelledby="personalizeModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h1 class="modal-title fs-5" id="personalizeModalLabel">Personalizar Recomendações</h1>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        </div>
+        <div class="modal-body">
+          <!-- Aqui chama o componente Personalize -->
+          <app-personalize></app-personalize>
+        </div>
+      </div>
+    </div>
+  </div>
+
 </div>

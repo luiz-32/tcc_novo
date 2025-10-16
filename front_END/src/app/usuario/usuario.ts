@@ -1,10 +1,9 @@
-// src/app/usuario/usuario.component.ts
-
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { HttpClient, HttpClientModule } from '@angular/common/http';
+import { AuthService } from '../services/auth.service'; // ⬅️ Import do serviço de autenticação
 
 @Component({
   selector: 'app-usuario',
@@ -20,38 +19,38 @@ export class UsuarioComponent {
 
   constructor(
     private http: HttpClient,
-    private router: Router
+    private router: Router,
+    private auth: AuthService // ⬅️ Injetando o AuthService
   ) {}
 
   fazerCadastro() {
-    // Validações no TS
-    if (!this.nome_usuario || this.nome_usuario.length < 3) {
-      this.mensagem = 'Nome de usuário deve ter pelo menos 3 caracteres';
+    if (!this.nome_usuario || !this.senha) {
+      this.mensagem = 'Preencha todos os campos!';
       return;
     }
 
-    if (!this.senha || this.senha.length < 4) {
-      this.mensagem = 'A senha deve ter pelo menos 4 caracteres';
-      return;
-    }
-
-    // Envia para o backend (POST /usuario)
+    // Envia os dados para o backend
     this.http.post<any>('http://localhost:3000/usuario', {
       nome_usuario: this.nome_usuario,
       senha: this.senha
     }).subscribe({
       next: (res) => {
-        console.log('Cadastro bem-sucedido:', res); // Para depuração
-        this.mensagem = 'Cadastro realizado com sucesso! Faça login agora.';
-        // Limpa os campos após sucesso
-        this.nome_usuario = '';
-        this.senha = '';
-        // Redireciona para login após 2 segundos (para o usuário ver a mensagem)
-        setTimeout(() => this.router.navigate(['/principal']), 2000);
+        console.log('✅ Cadastro bem-sucedido:', res);
+        this.mensagem = 'Cadastro realizado com sucesso! Redirecionando...';
+
+        // Salva no localStorage (simulando login automático)
+        const usuario = res.nome_usuario || this.nome_usuario;
+        const tokenFake = res.token || 'cadastroTokenFake'; // Caso o backend ainda não gere token
+        this.auth.login({ token: tokenFake, nome_usuario: usuario });
+
+        // Redireciona para a tela principal após 2 segundos
+        setTimeout(() => {
+          this.router.navigate(['/principal']);
+        }, 1000);
       },
       error: (err) => {
+        console.error('❌ Erro no cadastro:', err);
         this.mensagem = err.error?.erro || 'Erro ao cadastrar. Tente novamente.';
-        console.error('Erro no cadastro:', err); // Para depuração
       }
     });
   }

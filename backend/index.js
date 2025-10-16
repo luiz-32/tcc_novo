@@ -1,204 +1,247 @@
-   const express = require("express");
-   const cors = require("cors");
-   const mysql = require("mysql2");
-   const jwt = require("jsonwebtoken");
-   // const bcrypt = require("bcrypt"); // Comentado: Sem hash por enquanto (instale depois!)
+const express = require("express");
+const cors = require("cors");
+const mysql = require("mysql2");
+const jwt = require("jsonwebtoken");
+// const bcrypt = require("bcrypt"); // Opcional: use depois para hash de senha
 
-   const app = express();
-   const port = 3000;
-   const JWT_SECRET = "troque_essa_chave_para_uma_secreta_e_complexa"; // Mude em produção!
+const app = express();
+const port = 3000;
+const JWT_SECRET = "troque_essa_chave_para_uma_secreta_e_complexa";
 
-   app.use(cors({ origin: "*", allowedHeaders: ["Content-Type", "Authorization"] }));
-   app.use(express.json());
+app.use(cors({ origin: "*", allowedHeaders: ["Content-Type", "Authorization"] }));
+app.use(express.json());
 
-   const connection = mysql.createConnection({
-     host: "localhost",
-     user: "root",
-     password: "root",
-     database: "banco_dados",
-     port: 3306
-   });
+const connection = mysql.createConnection({
+  host: "localhost",
+  user: "root",
+  password: "root",
+  database: "banco_dados",
+  port: 3306
+});
 
-   connection.connect(err => {
-     if (err) {
-       console.error("Erro ao conectar no banco:", err);
-       return;
-     }
-     console.log("Conectado ao MariaDB!");
-   });
+connection.connect(err => {
+  if (err) {
+    console.error("Erro ao conectar no banco:", err);
+    return;
+  }
+  console.log("Conectado ao MariaDB!");
+});
 
-   // ========================================
-   // ROTAS DE USUÁRIO (CRUD + CADASTRO)
-   // ========================================
+// ============================
+// ROTAS DE USUÁRIO (CRUD + CADASTRO)
+// ============================
 
-   // POST /usuario - CADASTRO (novo usuário) - SEM HASH POR AGORA
-   app.post("/usuario", (req, res) => {
-     const { nome_usuario, senha } = req.body;
-     
-     if (!nome_usuario || !senha) {
-       return res.status(400).json({ erro: "Informe nome de usuário e senha." });
-     }
+// POST /usuario - CADASTRO
+app.post("/usuario", (req, res) => {
+  const { nome_usuario, senha } = req.body;
+  if (!nome_usuario || !senha) return res.status(400).json({ erro: "Informe nome e senha." });
 
-     // Verifica se usuário já existe
-     const checkSql = "SELECT id FROM usuario WHERE nome_usuario = ?";
-     connection.query(checkSql, [nome_usuario], (err, results) => {
-       if (err) {
-         console.error("Erro ao verificar usuário:", err);
-         return res.status(500).json({ erro: "Erro interno no servidor" });
-       }
-       if (results.length > 0) {
-         return res.status(409).json({ erro: "Nome de usuário já existe. Escolha outro!" });
-       }
+  const checkSql = "SELECT id FROM usuario WHERE nome_usuario = ?";
+  connection.query(checkSql, [nome_usuario], (err, results) => {
+    if (err) return res.status(500).json({ erro: "Erro interno" });
+    if (results.length > 0) return res.status(409).json({ erro: "Usuário já existe" });
 
-       // INSERT novo usuário (senha em texto plano - MUDE PARA HASH DEPOIS!)
-       const insertSql = "INSERT INTO usuario (nome_usuario, senha) VALUES (?, ?)";
-       connection.query(insertSql, [nome_usuario, senha], (insertErr, insertResult) => {
-         if (insertErr) {
-           console.error("Erro ao cadastrar:", insertErr);
-           return res.status(500).json({ erro: "Erro ao cadastrar usuário" });
-         }
+    const insertSql = "INSERT INTO usuario (nome_usuario, senha) VALUES (?, ?)";
+    connection.query(insertSql, [nome_usuario, senha], (insertErr, insertResult) => {
+      if (insertErr) return res.status(500).json({ erro: "Erro ao cadastrar usuário" });
 
-         // Busca o usuário criado (sem senha no response)
-         const selectNewSql = "SELECT id, nome_usuario FROM usuario WHERE id = ?";
-         connection.query(selectNewSql, [insertResult.insertId], (selectErr, newUser ) => {
-           if (selectErr) {
-             return res.status(500).json({ erro: "Erro ao buscar usuário criado" });
-           }
-           res.status(201).json(newUser [0]); // Retorna { id, nome_usuario }
-         });
-       });
-     });
-   });
+      const selectSql = "SELECT id, nome_usuario FROM usuario WHERE id = ?";
+      connection.query(selectSql, [insertResult.insertId], (selectErr, newUser) => {
+        if (selectErr) return res.status(500).json({ erro: "Erro ao buscar usuário criado" });
+        res.status(201).json(newUser[0]);
+      });
+    });
+  });
+});
 
-   // POST /login - AUTENTICAÇÃO (JWT) - SEM HASH POR AGORA
-   app.post("/login", (req, res) => {
-     const { nome_usuario, senha } = req.body;
-     console.log(nome_usuario, senha)
-     if (!nome_usuario || !senha) {
-       return res.status(400).json({ erro: "Informe nome de usuário e senha." });
-     }
+// POST /login - AUTENTICAÇÃO
+app.post("/login", (req, res) => {
+  const { nome_usuario, senha } = req.body;
+  if (!nome_usuario || !senha) return res.status(400).json({ erro: "Informe nome e senha." });
 
-     // Busca usuário
-     const sql = "SELECT id, nome_usuario, senha FROM usuario WHERE nome_usuario = ?";
-     connection.query(sql, [nome_usuario], (err, results) => {
-       if (err) {
-         console.error("Erro no login:", err);
-         return res.status(500).json({ erro: "Erro no login" });
-       }
-       if (!results || results.length === 0) {
-         return res.status(401).json({ erro: "Credenciais inválidas" });
-       }
+  const sql = "SELECT id, nome_usuario, senha FROM usuario WHERE nome_usuario = ?";
+  connection.query(sql, [nome_usuario], (err, results) => {
+    if (err) return res.status(500).json({ erro: "Erro no login" });
+    if (!results || results.length === 0) return res.status(401).json({ erro: "Credenciais inválidas" });
 
-       const user = results[0];
+    const user = results[0];
+    if (senha !== user.senha) return res.status(401).json({ erro: "Credenciais inválidas" });
 
-       // Verifica senha (texto plano por agora - MUDE PARA HASH DEPOIS!)
-       // const senhaCheck = bcrypt ? bcrypt.compareSync(senha, user.senha) : (senha === user.senha);
-       if (senha !== user.senha) {
-         return res.status(401).json({ erro: "Credenciais inválidas" });
-       }
+    delete user.senha;
+    const token = jwt.sign({ id: user.id, nome_usuario: user.nome_usuario }, JWT_SECRET, { expiresIn: "2h" });
+    res.json({ token, user });
+  });
+});
 
-       // Remove senha do user response
-       delete user.senha;
+// GET /usuario - Listar todos usuários
+app.get("/usuario", (req, res) => {
+  const sql = "SELECT id, nome_usuario FROM usuario";
+  connection.query(sql, (err, results) => {
+    if (err) return res.status(500).json({ erro: "Erro ao buscar usuários" });
+    res.json(results);
+  });
+});
 
-       const token = jwt.sign({ id: user.id, nome_usuario: user.nome_usuario }, JWT_SECRET, { expiresIn: "2h" });
+// GET /usuario/:id - Buscar por ID
+// DELETE /usuario/:id - Com verificação de senha e logs
+app.delete("/usuario/:id", (req, res) => {
+  const { id } = req.params;
+  const { senha } = req.body;
+  console.log(`Tentando excluir usuário com ID: ${id} e senha fornecida: ${senha}`);  // Log para depuração
+  
+  if (!senha) {
+    console.log("Erro: Senha não fornecida");
+    return res.status(400).json({ erro: "Senha é obrigatória para exclusão." });
+  }
 
-       return res.json({ token, user });
-     });
-   });
+  const selectSql = "SELECT senha FROM usuario WHERE id = ?";
+  connection.query(selectSql, [id], (err, results) => {
+    if (err) {
+      console.error("Erro ao buscar usuário para exclusão:", err);
+      return res.status(500).json({ erro: "Erro interno no servidor" });
+    }
+    if (results.length === 0) {
+      console.log(`Usuário com ID ${id} não encontrado`);
+      return res.status(404).json({ erro: "Usuário não encontrado" });
+    }
+    const user = results[0];
+    console.log(`Senha no banco: ${user.senha}, Senha fornecida: ${senha}`);
+    if (senha !== user.senha) {  // Use bcrypt.compare em produção
+      console.log("Senha incorreta para o usuário");
+      return res.status(401).json({ erro: "Senha incorreta" });
+    }
 
-   // GET /usuario - Listar todos (sem senha)
-   app.get("/usuario", (req, res) => {
-     const sql = "SELECT id, nome_usuario FROM usuario";
-     connection.query(sql, (err, results) => {
-       if (err) {
-         console.error("Erro ao buscar usuários:", err);
-         return res.status(500).json({ erro: "Erro ao buscar usuários" });
-       }
-       res.json(results);
-     });
-   });
+    const deleteSql = "DELETE FROM usuario WHERE id = ?";
+    connection.query(deleteSql, [id], (deleteErr, deleteResult) => {
+      if (deleteErr) {
+        console.error("Erro ao deletar usuário:", deleteErr);
+        return res.status(500).json({ erro: "Erro ao deletar usuário" });
+      }
+      console.log(`Usuário com ID ${id} excluído com sucesso`);
+      res.json({ mensagem: "Usuário excluído com sucesso", id });
+    });
+  });
+});
 
-   // GET /usuario/:id - Buscar por ID (sem senha)
-   app.get("/usuario/:id", (req, res) => {
-     const { id } = req.params;
-     const sql = "SELECT id, nome_usuario FROM usuario WHERE id = ?";
-     connection.query(sql, [id], (err, results) => {
-       if (err) {
-         console.error("Erro ao buscar usuário:", err);
-         return res.status(500).json({ erro: "Erro ao buscar usuário" });
-       }
-       if (!results || results.length === 0) {
-         return res.status(404).json({ erro: "Usuário não encontrado" });
-       }
-       res.json(results[0]);
-     });
-   });
+// PATCH /usuario/:id - Alterar nome
+app.patch("/usuario/:id", (req, res) => {
+  const { id } = req.params;
+  const { nome_usuario } = req.body;
+  if (!nome_usuario) return res.status(400).json({ erro: "Informe o novo nome" });
 
-   // DELETE /usuario/:id
-   app.delete("/usuario/:id", (req, res) => {
-     const { id } = req.params;
-     const sql = "DELETE FROM usuario WHERE id = ?";
-     connection.query(sql, [id], (err, result) => {
-       if (err) {
-         console.error("Erro ao deletar:", err);
-         return res.status(500).json({ erro: "Erro ao deletar usuário" });
-       }
-       if (result.affectedRows === 0) return res.status(404).json({ erro: "Usuário não encontrado" });
-       res.json({ mensagem: "Usuário excluído com sucesso", id });
-     });
-   });
+  const checkSql = "SELECT id FROM usuario WHERE nome_usuario = ? AND id != ?";
+  connection.query(checkSql, [nome_usuario, id], (checkErr, checkResults) => {
+    if (checkErr) return res.status(500).json({ erro: "Erro ao verificar nome" });
+    if (checkResults.length > 0) return res.status(409).json({ erro: "Nome de usuário já existe" });
 
-   // PATCH /usuario/:id - Atualizar nome (não altera senha)
-   app.patch("/usuario/:id", (req, res) => {
-     const { id } = req.params;
-     const { nome_usuario } = req.body;
-     if (!nome_usuario) return res.status(400).json({ erro: "Informe o novo nome" });
+    const sql = "UPDATE usuario SET nome_usuario = ? WHERE id = ?";
+    connection.query(sql, [nome_usuario, id], (err, result) => {
+      if (err) return res.status(500).json({ erro: "Erro ao atualizar usuário" });
+      res.json({ id, nome_usuario });
+    });
+  });
+});
 
-     // Verifica duplicata
-     const checkSql = "SELECT id FROM usuario WHERE nome_usuario = ? AND id != ?";
-     connection.query(checkSql, [nome_usuario, id], (checkErr, checkResults) => {
-       if (checkErr) return res.status(500).json({ erro: "Erro ao verificar nome" });
-       if (checkResults.length > 0) return res.status(409).json({ erro: "Nome de usuário já existe" });
+// PATCH /usuario/:id/senha - Alterar senha
+app.patch("/usuario/:id/senha", (req, res) => {
+  const { id } = req.params;
+  const { oldPassword, newPassword } = req.body;
+  if (!oldPassword || !newPassword) return res.status(400).json({ erro: "Informe senha antiga e nova" });
 
-       const sql = "UPDATE usuario SET nome_usuario = ? WHERE id = ?";
-       connection.query(sql, [nome_usuario, id], (err, result) => {
-         if (err) {
-           console.error("Erro ao atualizar:", err);
-           return res.status(500).json({ erro: "Erro ao atualizar usuário" });
-         }
-         if (result.affectedRows === 0) return res.status(404).json({ erro: "Usuário não encontrado" });
-         res.json({ id, nome_usuario });
-       });
-     });
-   });
+  const sql = "SELECT senha FROM usuario WHERE id = ?";
+  connection.query(sql, [id], (err, results) => {
+    if (err) return res.status(500).json({ erro: "Erro interno" });
+    if (!results || results.length === 0) return res.status(404).json({ erro: "Usuário não encontrado" });
 
-   // ========================================
-   // ROTAS PROTEGIDAS (JWT)
-   // ========================================
+    if (oldPassword !== results[0].senha) return res.status(401).json({ erro: "Senha antiga incorreta" });
 
-   // Middleware para verificar token
-   function verifyToken(req, res, next) {
-     const authHeader = req.headers['authorization'];
-     if (!authHeader) return res.status(401).json({ erro: "Token não fornecido" });
+    const updateSql = "UPDATE usuario SET senha = ? WHERE id = ?";
+    connection.query(updateSql, [newPassword, id], (updateErr) => {
+      if (updateErr) return res.status(500).json({ erro: "Erro ao atualizar senha" });
+      res.json({ mensagem: "Senha alterada com sucesso" });
+    });
+  });
+});
 
-     const parts = authHeader.split(' ');
-     const token = parts.length === 2 ? parts[1] : null;
-     if (!token) return res.status(401).json({ erro: "Formato do token inválido" });
+// ============================
+// ROTAS PROTEGIDAS
+// ============================
 
-     jwt.verify(token, JWT_SECRET, (err, payload) => {
-       if (err) return res.status(401).json({ erro: "Token inválido" });
-       req.user = payload;
-       next();
-     });
-   }
+function verifyToken(req, res, next) {
+  const authHeader = req.headers['authorization'];
+  if (!authHeader) return res.status(401).json({ erro: "Token não fornecido" });
 
-   // GET /perfil - Perfil protegido
-   app.get("/perfil", verifyToken, (req, res) => {
-     res.json({ user: req.user });
-   });
+  const parts = authHeader.split(' ');
+  const token = parts.length === 2 ? parts[1] : null;
+  if (!token) return res.status(401).json({ erro: "Formato do token inválido" });
 
-   // Inicia o servidor
-   app.listen(port, () => {
-     console.log(`Servidor rodando em http://localhost:${port}`);
-   });
-   
+  jwt.verify(token, JWT_SECRET, (err, payload) => {
+    if (err) return res.status(401).json({ erro: "Token inválido" });
+    req.user = payload;
+    next();
+  });
+}
+
+app.get("/perfil", verifyToken, (req, res) => {
+  res.json({ user: req.user });
+});
+
+// ============================
+// INÍCIO DO SERVIDOR
+// ============================
+app.listen(port, () => {
+  console.log(`Servidor rodando em http://localhost:${port}`);
+});
+app.post("/respostas/:id_usuario", (req, res) => {
+  const { id_usuario } = req.params;
+  const { intolerante_lactose, vegetariano, vegano, ovolactovegetariano } = req.body;
+
+  const sql = `
+    INSERT INTO respostas (id_usuario, intolerante_lactose, vegetariano, vegano, ovolactovegetariano)
+    VALUES (?, ?, ?, ?, ?)
+    ON DUPLICATE KEY UPDATE 
+      intolerante_lactose = VALUES(intolerante_lactose),
+      vegetariano = VALUES(vegetariano),
+      vegano = VALUES(vegano),
+      ovolactovegetariano = VALUES(ovolactovegetariano)
+  `;
+
+  connection.query(sql, [id_usuario, intolerante_lactose, vegetariano, vegano, ovolactovegetariano], (err) => {
+    if (err) {
+      console.error("Erro ao salvar respostas:", err);
+      return res.status(500).json({ erro: "Erro ao salvar respostas" });
+    }
+    res.json({ mensagem: "Respostas salvas com sucesso!" });
+  });
+});
+app.get("/recomendacoes/:id_usuario", (req, res) => {
+  const { id_usuario } = req.params;
+
+  const sqlRespostas = "SELECT * FROM respostas WHERE id_usuario = ?";
+  connection.query(sqlRespostas, [id_usuario], (err, resposta) => {
+    if (err || resposta.length === 0) {
+      return res.status(404).json({ erro: "Respostas não encontradas para este usuário" });
+    }
+
+    const prefs = resposta[0];
+    let conditions = [];
+
+    if (prefs.intolerante_lactose) conditions.push("produtos.intolerante_lactose = 1");
+    if (prefs.vegetariano) conditions.push("produtos.vegetariano = 1");
+    if (prefs.vegano) conditions.push("produtos.vegano = 1");
+    if (prefs.ovolactovegetariano) conditions.push("produtos.ovolactovegetariano = 1");
+
+    let sqlProdutos = "SELECT * FROM produtos";
+    if (conditions.length > 0) {
+      sqlProdutos += " WHERE " + conditions.join(" OR ");
+    }
+
+    connection.query(sqlProdutos, (err, produtos) => {
+      if (err) {
+        console.error("Erro ao buscar produtos:", err);
+        return res.status(500).json({ erro: "Erro ao buscar produtos" });
+      }
+      res.json(produtos);
+    });
+  });
+});
